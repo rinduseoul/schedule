@@ -1,0 +1,2116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Restoran Ddungi - Sistem Manajemen Absensi & Jadwal Kerja Bulanan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f5f7;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* HR Grid Table Styles */
+        .hr-summary-table th, .hr-summary-table td {
+            border: 1px solid #d1d5db;
+        }
+        .hr-grid-table th {
+            background-color: #f3f4f6;
+            border-bottom: 1px solid #d1d5db;
+            border-right: 1px solid #e5e7eb;
+            color: #4b5563;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .hr-grid-table td {
+            border-bottom: 1px solid #e5e7eb;
+            border-right: 1px solid #f1f5f9;
+            white-space: nowrap;
+        }
+        /* Highlighted rows for Off-days / Approved Leave */
+        .row-leave-highlight {
+            background-color: #fdf6ec !important;
+        }
+        .row-leave-highlight:hover {
+            background-color: #faecd8 !important;
+        }
+        .row-selected-focus {
+            outline: 2px solid #f59e0b;
+            outline-offset: -2px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirm/Alert Modal -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 transform transition-all scale-95 opacity-0" id="custom-modal-content">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center text-lg bg-emerald-100 text-emerald-700">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h3 id="modal-title" class="text-lg font-bold text-slate-800">Pemberitahuan</h3>
+            </div>
+            <p id="modal-message" class="text-sm text-slate-600 mb-6 leading-relaxed"></p>
+            <div class="flex justify-end gap-2">
+                <button id="modal-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="modal-confirm-btn" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm">Konfirmasi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 1. LOGIN SCREEN ==================== -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950">
+        <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-8">
+            <div class="text-center mb-7">
+                <div class="w-16 h-16 bg-gradient-to-tr from-slate-900 to-emerald-600 rounded-2xl mx-auto flex items-center justify-center text-white text-3xl shadow-lg mb-4">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Restoran Ddungi</h1>
+                <p class="text-sm text-slate-500 mt-1">Sistem Absensi · Persetujuan Cuti · Jadwal Kerja Bulanan</p>
+            </div>
+
+            <form id="login-form" class="space-y-5">
+                <div>
+                    <label for="login-username" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">ID Pengguna (Nama Lengkap)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        <input type="text" id="login-username" placeholder="Masukkan nama (contoh: 태훈, Budi)" required autocomplete="username"
+                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-slate-800 font-bold text-sm transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="login-password" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Kata Sandi (6 Digit Angka)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-key"></i>
+                        </span>
+                        <input type="password" id="login-password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Masukkan 6 digit angka" required autocomplete="current-password"
+                            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)"
+                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-slate-800 font-mono text-lg tracking-widest transition">
+                    </div>
+                    <p class="mt-2 text-[11px] text-slate-500 flex items-center gap-1">
+                        <i class="fa-solid fa-lock text-amber-600"></i> Akun akan terkunci otomatis jika salah sandi 5 kali berturut-turut.
+                    </p>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-slate-900 to-emerald-700 hover:from-slate-800 hover:to-emerald-600 text-white font-bold rounded-xl shadow-lg transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+                    <span>Masuk ke Sistem Absensi</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 2. MAIN APPLICATION ==================== -->
+    <div id="app-container" class="hidden flex-1 flex-col pb-20 md:pb-6">
+        
+        <!-- Top Dark Navigation Bar -->
+        <header class="bg-[#18181b] text-white sticky top-0 z-30 shadow-md">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+                <!-- Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-extrabold text-sm">
+                        D
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <h1 class="font-extrabold text-base text-white leading-none">Restoran Ddungi</h1>
+                        <span class="text-xs font-medium text-emerald-400 hidden sm:inline">Manajemen Absensi & Jadwal Kerja</span>
+                    </div>
+                </div>
+
+                <!-- Desktop Navigation Tabs -->
+                <nav class="hidden md:flex items-center space-x-1">
+                    <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-table-list"></i> Jadwal Kerja Bulanan
+                    </button>
+                    <button onclick="switchTab('clock')" data-tab="clock" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock"></i> Absensi Masuk/Pulang
+                    </button>
+                    <button onclick="switchTab('leave')" data-tab="leave" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-signature"></i> Pengajuan & Persetujuan
+                        <span id="nav-pending-badge" class="hidden px-1.5 py-0.2 bg-amber-500 text-slate-900 rounded-full text-[10px] font-extrabold">0</span>
+                    </button>
+                    <button onclick="switchTab('staff')" data-tab="staff" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-users-gear"></i> Karyawan & Pengaturan
+                    </button>
+                </nav>
+
+                <!-- User Profile & Logout -->
+                <div class="flex items-center gap-2.5">
+                    <!-- Admin Language Switcher (태훈 / 재정 전용) -->
+                    <div id="admin-lang-switcher" class="hidden items-center bg-zinc-800 border border-zinc-700 rounded-lg p-0.5 text-[11px] font-bold">
+                        <button type="button" onclick="setAppLanguage('ko')" id="lang-btn-ko" class="px-2 py-1 rounded-md transition text-zinc-300 hover:text-white">한국어</button>
+                        <button type="button" onclick="setAppLanguage('id')" id="lang-btn-id" class="px-2 py-1 rounded-md transition bg-emerald-600 text-white">ID</button>
+                    </div>
+                    <div class="flex items-center gap-2 bg-zinc-800 border border-zinc-700 px-3 py-1 rounded-full">
+                        <span id="current-user-name" class="text-xs font-bold text-white leading-none whitespace-nowrap">태훈</span>
+                        <span id="current-user-role" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold leading-none whitespace-nowrap">Co-CEO</span>
+                    </div>
+                    <button onclick="logout()" title="Keluar / 로그아웃" class="p-1.5 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sub Tab Strip -->
+            <div class="bg-[#27272a] border-t border-zinc-700/80 px-4 sm:px-6 lg:px-8">
+                <div class="max-w-7xl mx-auto flex items-center gap-1 pt-1.5 text-xs">
+                    <span id="subtab-root-label" class="px-3 py-1.5 text-zinc-300 font-bold">Absensi</span>
+                    <button onclick="switchTab('schedule')" id="subtab-schedule" class="subtab-btn px-4 py-1.5 rounded-t-lg bg-white text-slate-900 font-extrabold transition">
+                        Rencana Jadwal Kerja
+                    </button>
+                    <button onclick="switchTab('leave')" id="subtab-leave" class="subtab-btn px-4 py-1.5 rounded-t-lg text-zinc-300 hover:text-white font-semibold transition">
+                        Pengajuan Cuti & Persetujuan
+                    </button>
+                    <button onclick="switchTab('clock')" id="subtab-clock" class="subtab-btn px-4 py-1.5 rounded-t-lg text-zinc-300 hover:text-white font-semibold transition">
+                        Catatan Kehadiran
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 space-y-4">
+
+            <!-- ==================== TAB 1: MONTHLY WORK SCHEDULE ==================== -->
+            <section id="tab-schedule" class="tab-content space-y-3">
+                
+                <!-- Top Filter Bar -->
+                <div class="bg-white border border-slate-300 rounded-lg p-3 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs">
+                            <div class="flex items-center gap-2">
+                                <label id="lbl-sched-month" class="font-bold text-slate-700 whitespace-nowrap"><span class="text-rose-500 mr-0.5">*</span>Bulan/Tahun</label>
+                                <input type="month" id="schedule-month" onchange="renderScheduleGrid()" class="px-2.5 py-1 border border-slate-300 rounded bg-white font-bold text-slate-800 outline-none focus:border-emerald-600">
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label id="lbl-sched-emp" class="font-bold text-slate-700 whitespace-nowrap"><span class="text-rose-500 mr-0.5">*</span>Nama Karyawan</label>
+                                <select id="schedule-employee-select" onchange="renderScheduleGrid()" class="px-2.5 py-1 border border-slate-300 rounded bg-sky-50/70 font-bold text-slate-800 outline-none focus:border-emerald-600 min-w-[140px]">
+                                    <!-- Populated dynamically -->
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label id="lbl-sched-type" class="font-bold text-slate-700 whitespace-nowrap">Tipe Kerja</label>
+                                <span id="schedule-work-type" class="px-3 py-1 bg-slate-100 border border-slate-200 rounded text-slate-600 font-semibold">Staf Tetap</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button id="btn-sched-apply" onclick="switchTab('leave')" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded text-xs font-bold transition flex items-center gap-1 shadow-sm">
+                                <i class="fa-solid fa-calendar-plus"></i> Ajukan Cuti/Libur
+                            </button>
+                            <button id="btn-sched-search" onclick="renderScheduleGrid()" class="px-3.5 py-1.5 bg-[#16a34a] hover:bg-[#15803d] text-white rounded text-xs font-bold transition flex items-center gap-1 shadow-sm">
+                                <i class="fa-solid fa-magnifying-glass"></i> Tampilkan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Matrix Table -->
+                <div class="bg-white border border-slate-300 rounded-lg overflow-x-auto shadow-sm">
+                    <table class="w-full text-center border-collapse hr-summary-table text-xs min-w-[460px]">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 font-bold">
+                                <th id="th-mat-cat" rowspan="2" class="py-2 px-3 w-28">Kategori</th>
+                                <th colspan="3" id="matrix-month-header" class="py-1.5 px-2">Kuota Bulan Ini (Hari)</th>
+                                <th id="th-mat-hours" rowspan="2" class="py-1.5 px-3 w-32">Rencana Jam Kerja<br>(Basis 12 Jam)</th>
+                                <th id="th-mat-days" rowspan="2" class="py-1.5 px-3 w-28">Total Hari<br>Hadir Aktual</th>
+                            </tr>
+                            <tr class="bg-slate-50 text-slate-600 font-bold">
+                                <th id="th-mat-weekly" class="py-1 px-2">Libur Mingguan</th>
+                                <th id="th-mat-annual" class="py-1 px-2">Cuti Tahunan</th>
+                                <th id="th-mat-etc" class="py-1 px-2">Lainnya</th>
+                            </tr>
+                        </thead>
+                        <tbody class="font-semibold text-slate-700">
+                            <tr>
+                                <td id="td-mat-quota" class="py-1.5 px-2 bg-slate-50 font-bold">Batas Kuota</td>
+                                <td id="quota-weekly" class="py-1.5 px-2">4</td>
+                                <td id="quota-annual" class="py-1.5 px-2">2</td>
+                                <td id="quota-etc" class="py-1.5 px-2">2</td>
+                                <td id="stat-planned-hours" rowspan="3" class="py-1.5 px-2 text-base font-extrabold text-slate-800 bg-slate-50/40">0 Jam</td>
+                                <td id="stat-work-days" rowspan="3" class="py-1.5 px-2 text-base font-extrabold text-emerald-700 bg-emerald-50/40">0 Hari</td>
+                            </tr>
+                            <tr>
+                                <td id="td-mat-used" class="py-1.5 px-2 bg-slate-50 font-bold">Disetujui</td>
+                                <td id="used-weekly" class="py-1.5 px-2 text-amber-700 font-bold">0</td>
+                                <td id="used-annual" class="py-1.5 px-2 text-amber-700 font-bold">0</td>
+                                <td id="used-etc" class="py-1.5 px-2 text-amber-700 font-bold">0</td>
+                            </tr>
+                            <tr>
+                                <td id="td-mat-rem" class="py-1.5 px-2 bg-slate-50 font-bold">Sisa Kuota</td>
+                                <td id="rem-weekly" class="py-1.5 px-2 font-extrabold text-slate-900">4</td>
+                                <td id="rem-annual" class="py-1.5 px-2 font-extrabold text-slate-900">2</td>
+                                <td id="rem-etc" class="py-1.5 px-2 font-extrabold text-slate-900">2</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Notice Bar -->
+                <div class="bg-white border border-slate-300 rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+                    <div id="sched-notice-left" class="flex items-center gap-2 text-slate-600">
+                        <span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-info mr-1"></i>Panduan</span>
+                        <span class="text-slate-400">|</span>
+                        <span>Setelah pengajuan cuti/libur <strong>disetujui oleh Co-CEO (태훈 atau 재정)</strong>, jadwal bulanan akan otomatis ditandai <span class="px-1.5 py-0.5 rounded bg-[#fdf6ec] border border-amber-300 text-amber-900 font-bold">warna krem</span>.</span>
+                    </div>
+                    <div id="sched-notice-right" class="text-[11px] text-slate-500">
+                        * Klik baris tanggal untuk mengubah jadwal secara manual (Khusus Co-CEO 태훈 & 재정)
+                    </div>
+                </div>
+
+                <!-- Main Monthly Schedule Data Grid Table -->
+                <div class="bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto max-h-[560px]">
+                        <table class="w-full text-center border-collapse hr-grid-table text-xs">
+                            <thead class="sticky top-0 z-10 shadow-sm">
+                                <tr>
+                                    <th rowspan="2" class="py-2 px-2.5 w-10">No</th>
+                                    <th id="th-grid-status" rowspan="2" class="py-2 px-2.5 w-20">Status</th>
+                                    <th id="th-grid-date" rowspan="2" class="py-2 px-3 w-24">Tanggal</th>
+                                    <th id="th-grid-day" rowspan="2" class="py-2 px-2 w-14">Hari</th>
+                                    <th id="th-grid-type" rowspan="2" class="py-2 px-3 w-28">Jenis Absensi</th>
+                                    <th id="th-grid-hours" rowspan="2" class="py-2 px-2.5 w-20">Jam Kerja</th>
+                                    <th id="th-grid-start" rowspan="2" class="py-2 px-2.5 w-20">Jam Mulai</th>
+                                    <th id="th-grid-end" rowspan="2" class="py-2 px-2.5 w-20">Jam Selesai</th>
+                                    <th id="th-grid-actual-grp" colspan="2" class="py-1 px-2 border-b border-slate-300">Catatan Absensi Aktual</th>
+                                    <th id="th-grid-leave-grp" colspan="2" class="py-1 px-2 border-b border-slate-300">Detail Cuti / Libur</th>
+                                    <th id="th-grid-memo" rowspan="2" class="py-2 px-3 min-w-[150px]">Keterangan / Alasan</th>
+                                </tr>
+                                <tr>
+                                    <th id="th-grid-in" class="py-1 px-2 text-[11px]">Jam Masuk</th>
+                                    <th id="th-grid-out" class="py-1 px-2 text-[11px]">Jam Pulang</th>
+                                    <th id="th-grid-ltype" class="py-1 px-2 text-[11px]">Tipe Libur</th>
+                                    <th id="th-grid-approver" class="py-1 px-2 text-[11px]">Disetujui Oleh</th>
+                                </tr>
+                            </thead>
+                            <tbody id="schedule-grid-tbody" class="divide-y divide-slate-200 text-slate-700">
+                                <!-- Dynamic 1~31 day rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bg-slate-50 border-t border-slate-200 px-4 py-2 flex justify-between items-center text-[11px] text-slate-500">
+                        <span id="sched-footer-note">※ Libur mingguan dan cuti yang disetujui akan diberi sorotan khusus.</span>
+                        <span id="schedule-row-count" class="font-bold text-slate-700">[0 / 31]</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 2: REAL-TIME CLOCK IN / OUT ==================== -->
+            <section id="tab-clock" class="tab-content hidden space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <!-- Clock Card -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between items-center text-center">
+                        <div class="w-full">
+                            <span class="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
+                                <i class="fa-solid fa-location-dot mr-1"></i>Terminal Absensi Restoran Ddungi
+                            </span>
+                            <div id="live-date-display" class="text-sm font-bold text-slate-500 mt-1">Jumat, 4 Desember 2026</div>
+                            <div id="live-clock-display" class="text-4xl font-extrabold text-slate-900 font-mono tracking-tight my-3">20:45:00</div>
+                        </div>
+
+                        <div class="w-full bg-slate-50 rounded-xl p-4 border border-slate-200/80 my-4 text-left space-y-2 text-xs">
+                            <div class="flex justify-between">
+                                <span class="text-slate-500 font-semibold">Pengguna Aktif</span>
+                                <span id="clock-user-label" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500 font-semibold">Jam Masuk Hari Ini</span>
+                                <span id="today-clock-in" class="font-mono font-bold text-blue-600">Belum Tercatat</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500 font-semibold">Jam Pulang Hari Ini</span>
+                                <span id="today-clock-out" class="font-mono font-bold text-rose-600">Belum Tercatat</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 w-full">
+                            <button onclick="recordClockIn()" class="py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                                <i class="fa-solid fa-right-to-bracket"></i> Absen Masuk
+                            </button>
+                            <button onclick="recordClockOut()" class="py-3.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                                <i class="fa-solid fa-right-from-bracket"></i> Absen Pulang
+                            </button>
+                        </div>
+
+                        <button id="btn-open-clockin-req" onclick="openClockInRequestForm()" class="mt-3 w-full py-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-xs">
+                            <i class="fa-solid fa-file-circle-plus text-amber-600"></i> Ajukan Formulir Konfirmasi Masuk (Jika Lupa Absen)
+                        </button>
+                    </div>
+
+                    <!-- Today / Recent Attendance Logs -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 class="text-base font-extrabold text-slate-800">Riwayat Absensi Masuk & Pulang</h3>
+                                <p id="clock-logs-subtitle" class="text-xs text-slate-500">Data absensi otomatis tersinkronisasi dengan Jadwal Kerja Bulanan.</p>
+                            </div>
+                            <input type="month" id="clock-log-month" onchange="renderClockLogs()" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">
+                        </div>
+                        <div class="overflow-x-auto max-h-80">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                                        <th class="py-2.5 px-3">Tanggal</th>
+                                        <th class="py-2.5 px-3">Nama</th>
+                                        <th class="py-2.5 px-3">Jam Masuk</th>
+                                        <th class="py-2.5 px-3">Jam Pulang</th>
+                                        <th class="py-2.5 px-3 text-right">Total Jam Kerja</th>
+                                        <th class="py-2.5 px-3 text-center">Status</th>
+                                        <th class="py-2.5 px-3 text-center">Kelola</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="clock-logs-tbody" class="divide-y divide-slate-100">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 3: LEAVE & CLOCK-IN REQUEST & ADMIN APPROVAL ==================== -->
+            <section id="tab-leave" class="tab-content hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <!-- LEFT 5 COLS: Application Form -->
+                    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm h-fit space-y-4">
+                        <!-- Mode Switcher -->
+                        <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                            <button type="button" id="req-mode-leave-btn" onclick="switchRequestFormMode('leave')" class="py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">
+                                <i class="fa-solid fa-calendar-minus text-amber-600 mr-1"></i>Pengajuan Cuti/Libur
+                            </button>
+                            <button type="button" id="req-mode-clockin-btn" onclick="switchRequestFormMode('clockin')" class="py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                                <i class="fa-solid fa-clock-rotate-left text-blue-600 mr-1"></i>Konfirmasi Jam Masuk
+                            </button>
+                        </div>
+
+                        <!-- 1) Leave Request Form -->
+                        <div id="leave-form-wrapper">
+                            <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg">
+                                    <i class="fa-solid fa-file-pen"></i>
+                                </div>
+                                <div>
+                                    <h2 class="text-base font-extrabold text-slate-800">Formulir Pengajuan Cuti / Libur</h2>
+                                    <p class="text-xs text-slate-500">Setelah disetujui, otomatis masuk ke Jadwal Kerja Bulanan.</p>
+                                </div>
+                            </div>
+
+                            <form id="leave-request-form" class="space-y-4">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Pemohon</label>
+                                        <select id="leave-applicant" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 text-slate-800">
+                                            <!-- Populated dynamically -->
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Libur</label>
+                                        <select id="leave-type" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white text-slate-800">
+                                            <option value="Libur Mingguan">Libur Mingguan</option>
+                                            <option value="Cuti Tahunan">Cuti Tahunan</option>
+                                            <option value="Lainnya">Lainnya</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai</label>
+                                        <input type="date" id="leave-start-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Selesai</label>
+                                        <input type="date" id="leave-end-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Alasan & Catatan Serah Terima Tugas</label>
+                                    <textarea id="leave-reason" rows="3" required placeholder="Contoh: Mengajukan cuti tahunan untuk keperluan keluarga. Tugas persiapan buka toko sudah diserahkan ke rekan." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-xs">
+                                    <i class="fa-solid fa-paper-plane"></i> Kirim Pengajuan Cuti/Libur
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- 2) Clock-in Confirmation Request Form -->
+                        <div id="clockin-form-wrapper" class="hidden">
+                            <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg">
+                                    <i class="fa-solid fa-user-clock"></i>
+                                </div>
+                                <div>
+                                    <h2 class="text-base font-extrabold text-slate-800">Formulir Konfirmasi Jam Masuk</h2>
+                                    <p class="text-xs text-slate-500">Jika lupa menekan Absen Masuk, ajukan konfirmasi ke Admin.</p>
+                                </div>
+                            </div>
+
+                            <form id="clockin-request-form" class="space-y-4">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Pemohon</label>
+                                        <select id="clockin-req-applicant" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 text-slate-800">
+                                            <!-- Populated dynamically -->
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Kerja</label>
+                                        <input type="date" id="clockin-req-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1"><span class="text-rose-500">*</span>Jam Masuk Aktual</label>
+                                        <input type="time" id="clockin-req-time" required value="09:00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Jam Pulang (Opsional)</label>
+                                        <input type="time" id="clockin-req-out-time" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Alasan Lupa Absen Masuk</label>
+                                    <textarea id="clockin-req-reason" rows="3" required placeholder="Contoh: Sibuk menyiapkan bahan pembukaan restoran sehingga lupa menekan tombol Absen Masuk pada pukul 09:00." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-xs">
+                                    <i class="fa-solid fa-paper-plane"></i> Kirim Konfirmasi Jam Masuk
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT 7 COLS: Approval Queue & History -->
+                    <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                            <div>
+                                <h2 id="leave-box-title" class="text-base font-extrabold text-slate-800">Daftar Pengajuan & Kotak Persetujuan</h2>
+                                <p id="leave-box-subtitle" class="text-xs text-slate-500">Jika salah satu Co-CEO (<strong>태훈 atau 재정</strong>) menekan <strong>[Setujui]</strong>, data langsung diperbarui otomatis.</p>
+                            </div>
+                            <select id="leave-status-filter" onchange="renderLeaveRequests()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                                <option value="all">Semua Status / 전체</option>
+                                <option value="pending">Menunggu / 결재대기</option>
+                                <option value="approved">Disetujui / 승인완료</option>
+                                <option value="rejected">Ditolak / 반려</option>
+                            </select>
+                        </div>
+
+                        <div id="leave-requests-list" class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                            <!-- Dynamic Request Cards -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 4: STAFF & SETTINGS ==================== -->
+            <section id="tab-staff" class="tab-content hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    
+                    <!-- Employee Roster & Default Schedule Settings -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <h3 id="staff-box-title" class="text-base font-extrabold text-slate-800"><i class="fa-solid fa-users text-emerald-600 mr-2"></i>Daftar Karyawan & Reset Kata Sandi</h3>
+                            <span id="staff-total-count" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Total 0 Orang</span>
+                        </div>
+                        <p id="staff-box-sub" class="text-xs text-slate-500 mb-3">Kelola akun Co-CEO (태훈, 재정) dan karyawan, serta buka kunci akun yang terblokir akibat 5x salah sandi.</p>
+                        
+                        <div class="mb-3 relative">
+                            <input type="text" id="staff-search-input" oninput="renderStaffManagement()" placeholder="Cari nama karyawan / 직원 이름 검색..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-medium outline-none focus:border-emerald-500">
+                            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-2.5"></i>
+                        </div>
+
+                        <div id="staff-list-container" class="space-y-2.5 mb-5 max-h-64 overflow-y-auto pr-1">
+                            <!-- Dynamic staff list -->
+                        </div>
+
+                        <form id="add-staff-form" class="pt-4 border-t border-slate-100 space-y-3">
+                            <p id="add-staff-title" class="text-xs font-bold text-slate-700">Tambah Karyawan Baru (Atur Kata Sandi 6 Digit)</p>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                <input type="text" id="new-staff-name" placeholder="Nama (mis: Budi)" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">
+                                <select id="new-staff-type" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                                    <option value="Staf Tetap">Staf Tetap</option>
+                                    <option value="Kepala Dapur">Kepala Dapur</option>
+                                    <option value="Manajer Hall">Manajer Hall</option>
+                                    <option value="Paruh Waktu">Paruh Waktu</option>
+                                </select>
+                                <input type="text" id="new-staff-pw" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Sandi 6 Digit" required
+                                    oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)"
+                                    class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono tracking-widest font-bold">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">Mulai</span>
+                                    <input type="time" id="new-staff-start" value="00:00" class="w-full bg-transparent text-xs font-mono outline-none">
+                                </div>
+                                <div class="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">Selesai</span>
+                                    <input type="time" id="new-staff-end" value="00:00" class="w-full bg-transparent text-xs font-mono outline-none">
+                                </div>
+                            </div>
+                            <button id="add-staff-btn" type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition">
+                                + Tambah Karyawan
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Password Change & Backup -->
+                    <div class="space-y-6">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                            <h3 class="text-base font-extrabold text-slate-800 mb-1"><i class="fa-solid fa-key text-amber-600 mr-2"></i>Ubah Kata Sandi 6 Digit</h3>
+                            <p class="text-xs text-slate-500 mb-4">Ubah kata sandi 6 digit angka untuk akun Anda.</p>
+                            <form id="pw-change-form" class="space-y-3">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Akun Tujuan</label>
+                                        <select id="pw-user-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Sandi Saat Ini (6 Digit)</label>
+                                        <input type="password" id="pw-old" inputmode="numeric" maxlength="6" required placeholder="Sandi saat ini"
+                                            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)"
+                                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono tracking-widest">
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Sandi Baru (6 Digit)</label>
+                                        <input type="password" id="pw-new" inputmode="numeric" maxlength="6" required placeholder="6 digit angka baru"
+                                            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)"
+                                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono tracking-widest">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Konfirmasi Sandi Baru</label>
+                                        <input type="password" id="pw-confirm" inputmode="numeric" maxlength="6" required placeholder="Masukkan ulang"
+                                            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)"
+                                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono tracking-widest">
+                                    </div>
+                                </div>
+                                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition">
+                                    Simpan Perubahan Kata Sandi
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                            <h3 class="text-base font-extrabold text-slate-800 mb-1"><i class="fa-solid fa-database text-blue-600 mr-2"></i>Cadangkan & Pulihkan Data Absensi</h3>
+                            <p class="text-xs text-slate-500 mb-4">Unduh atau pulihkan seluruh catatan absensi, persetujuan cuti, dan jadwal bulanan dalam format JSON.</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="exportAttendanceJSON()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition">
+                                    <i class="fa-solid fa-download mr-1"></i> Simpan Cadangan (.json)
+                                </button>
+                                <label class="cursor-pointer px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition">
+                                    <i class="fa-solid fa-upload mr-1"></i> Pulihkan Data
+                                    <input type="file" accept=".json" class="hidden" onchange="importAttendanceJSON(event)">
+                                </label>
+                                <button onclick="resetAttendancePrompt()" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-bold transition ml-auto">
+                                    Reset Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Mobile Bottom Navigation Bar -->
+        <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex justify-around items-center h-16 px-1 shadow-lg">
+            <button onclick="switchTab('schedule')" data-tab="schedule" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-slate-500">
+                <i class="fa-solid fa-table-list text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">Jadwal</span>
+            </button>
+            <button onclick="switchTab('clock')" data-tab="clock" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-slate-500">
+                <i class="fa-solid fa-clock text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">Absen</span>
+            </button>
+            <button onclick="switchTab('leave')" data-tab="leave" class="mobile-nav-btn relative flex flex-col items-center justify-center w-full h-full text-slate-500">
+                <i class="fa-solid fa-file-signature text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">Cuti·Izin</span>
+                <span id="mobile-pending-badge" class="hidden absolute top-2 right-5 px-1.5 py-0.2 bg-amber-500 text-slate-900 rounded-full text-[9px] font-extrabold">0</span>
+            </button>
+            <button onclick="switchTab('staff')" data-tab="staff" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-slate-500">
+                <i class="fa-solid fa-users-gear text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">Karyawan</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ==================== ADMIN DAY SCHEDULE EDIT MODAL ==================== -->
+    <div id="day-edit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
+            <div class="flex justify-between items-center pb-3 mb-4 border-b">
+                <h3 class="text-base font-extrabold text-slate-800"><i class="fa-solid fa-pen-to-square text-emerald-600 mr-2"></i>Ubah Jadwal Harian (Manual)</h3>
+                <button onclick="closeDayEditModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="day-edit-form" class="space-y-3 text-xs">
+                <input type="hidden" id="edit-day-emp">
+                <input type="hidden" id="edit-day-date">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex justify-between font-bold">
+                    <span id="edit-day-title" class="text-slate-800">-</span>
+                    <span class="text-emerald-700">Khusus Co-CEO</span>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Jenis Absensi</label>
+                    <select id="edit-day-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white">
+                        <option value="Kerja Normal">Kerja Normal (12.0 Jam)</option>
+                        <option value="Libur Mingguan">Libur Mingguan (Off)</option>
+                        <option value="Cuti Tahunan">Cuti Tahunan (Off)</option>
+                        <option value="Lainnya">Lainnya (Off)</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Jam Mulai</label>
+                        <input type="time" id="edit-day-start" value="00:00" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Jam Selesai</label>
+                        <input type="time" id="edit-day-end" value="00:00" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Keterangan / Alasan</label>
+                    <input type="text" id="edit-day-memo" placeholder="Masukkan keterangan" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeDayEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Simpan Jadwal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== ADMIN CLOCK LOG EDIT MODAL (Khusus 태훈 · 재정) ==================== -->
+    <div id="clock-edit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
+            <div class="flex justify-between items-center pb-3 mb-4 border-b">
+                <h3 class="text-base font-extrabold text-slate-800"><i class="fa-solid fa-clock text-blue-600 mr-2"></i>Edit Jam Masuk/Pulang (Khusus Admin)</h3>
+                <button onclick="closeClockEditModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="clock-edit-form" class="space-y-3 text-xs">
+                <input type="hidden" id="edit-clock-id">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex justify-between font-bold">
+                    <span id="edit-clock-title" class="text-slate-800">-</span>
+                    <span class="text-blue-700">Edit Manual Co-CEO</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Jam Masuk</label>
+                        <input type="time" id="edit-clock-in" required class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Jam Pulang</label>
+                        <input type="time" id="edit-clock-out" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-mono">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeClockEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        const ATT_STORAGE_KEY = 'ddung_restaurant_attendance_id_v1';
+        const FULL_DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const MONTH_NAMES_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        let attData = {
+            users: {
+                '태훈': { password: '111111', role: 'admin', title: 'Co-CEO', workType: 'Co-CEO (Umum)', startTime: '00:00', endTime: '00:00', weeklyOffDay: 0, quotas: { weekly: 4, annual: 2, etc: 2 }, failedAttempts: 0, locked: false },
+                '재정': { password: '222222', role: 'admin', title: 'Co-CEO', workType: 'Co-CEO (Operasional)', startTime: '00:00', endTime: '00:00', weeklyOffDay: 1, quotas: { weekly: 4, annual: 2, etc: 2 }, failedAttempts: 0, locked: false },
+                'Siti Rahma': { password: '000000', role: 'staff', title: 'Staf Tetap', workType: 'Staf Tetap', startTime: '00:00', endTime: '00:00', weeklyOffDay: 5, quotas: { weekly: 4, annual: 2, etc: 2 }, failedAttempts: 0, locked: false },
+                'Budi Santoso': { password: '000000', role: 'staff', title: 'Kepala Dapur', workType: 'Kepala Dapur', startTime: '00:00', endTime: '00:00', weeklyOffDay: 2, quotas: { weekly: 4, annual: 2, etc: 2 }, failedAttempts: 0, locked: false }
+            },
+            scheduleOverrides: {},
+            leaveRequests: [],
+            clockLogs: []
+        };
+
+        let currentUser = null;
+        let currentLang = 'id'; // 'id' (Bahasa Indonesia) | 'ko' (한국어 - 공동대표 전환 가능)
+
+        const I18N = {
+            id: {
+                navSchedule: 'Jadwal Kerja Bulanan',
+                navClock: 'Absensi Masuk/Pulang',
+                navLeave: 'Pengajuan & Persetujuan',
+                navStaff: 'Karyawan & Pengaturan',
+                subRoot: 'Absensi',
+                subSchedule: 'Rencana Jadwal Kerja',
+                subLeave: 'Pengajuan Cuti & Persetujuan',
+                subClock: 'Catatan Kehadiran',
+                lblMonth: 'Bulan/Tahun',
+                lblEmp: 'Nama Karyawan',
+                lblType: 'Tipe Kerja',
+                btnApply: 'Ajukan Cuti/Libur',
+                btnSearch: 'Tampilkan',
+                matCat: 'Kategori',
+                matHours: 'Rencana Jam Kerja<br>(Basis 12 Jam)',
+                matDays: 'Total Hari<br>Hadir Aktual',
+                matWeekly: 'Libur Mingguan',
+                matAnnual: 'Cuti Tahunan',
+                matEtc: 'Lainnya',
+                matQuota: 'Batas Kuota',
+                matUsed: 'Disetujui',
+                matRem: 'Sisa Kuota',
+                unitHour: 'Jam',
+                unitDay: 'Hari',
+                noticeLeft: '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-info mr-1"></i>Panduan</span><span class="text-slate-400">|</span><span>Setelah pengajuan cuti/libur <strong>disetujui oleh Co-CEO (태훈 atau 재정)</strong>, jadwal bulanan akan otomatis ditandai <span class="px-1.5 py-0.5 rounded bg-[#fdf6ec] border border-amber-300 text-amber-900 font-bold">warna krem</span>.</span>',
+                noticeRight: '* Klik baris tanggal untuk mengubah jadwal secara manual (Khusus Co-CEO 태훈 & 재정)',
+                thStatus: 'Status',
+                thDate: 'Tanggal',
+                thDay: 'Hari',
+                thType: 'Jenis Absensi',
+                thHours: 'Jam Kerja',
+                thStart: 'Jam Mulai',
+                thEnd: 'Jam Selesai',
+                thActualGrp: 'Catatan Absensi Aktual',
+                thLeaveGrp: 'Detail Cuti / Libur',
+                thMemo: 'Keterangan / Alasan',
+                thIn: 'Jam Masuk',
+                thOut: 'Jam Pulang',
+                thLtype: 'Tipe Libur',
+                thApprover: 'Disetujui Oleh',
+                footerNote: '※ Libur mingguan dan cuti yang disetujui akan diberi sorotan khusus.',
+                leaveBoxTitle: 'Daftar Pengajuan & Kotak Persetujuan',
+                leaveBoxSubAdmin: 'Jika salah satu Co-CEO (<strong>태훈 atau 재정</strong>) menekan <strong>[Setujui]</strong>, data langsung diperbarui ke jadwal & catatan kehadiran.',
+                leaveBoxSubStaff: 'Anda hanya dapat melihat riwayat pengajuan cuti dan konfirmasi jam masuk milik Anda sendiri.',
+                badgePending: 'Menunggu Persetujuan',
+                badgeApproved: 'Disetujui',
+                badgeRejected: 'Ditolak',
+                btnReject: 'Tolak',
+                btnApproveClock: 'Setujui & Catat Masuk',
+                btnApproveLeave: 'Setujui & Masuk Jadwal',
+                btnViewSched: 'Lihat Jadwal →',
+                staffBoxTitle: 'Daftar Karyawan & Reset Kata Sandi',
+                staffBoxSub: 'Kelola akun Co-CEO (태훈, 재정) dan karyawan, serta buka kunci akun yang terblokir akibat 5x salah sandi.',
+                addStaffTitle: 'Tambah Karyawan Baru (Atur Kata Sandi 6 Digit)',
+                addStaffBtn: '+ Tambah Karyawan',
+                unlockResetBtn: 'Buka Kunci & Reset',
+                resetPinBtn: 'Reset PIN',
+                lockedBadge: 'Terkunci (5x Salah)',
+                dayNames: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+                statusLabel: {
+                    'Kerja Normal': 'Kerja Normal',
+                    'Libur Mingguan': 'Libur Mingguan',
+                    'Cuti Tahunan': 'Cuti Tahunan',
+                    'Lainnya': 'Lainnya',
+                    'Konfirmasi Masuk': 'Konfirmasi Masuk'
+                }
+            },
+            ko: {
+                navSchedule: '월 근무스케줄',
+                navClock: '실시간 출퇴근',
+                navLeave: '휴무·출근 결재함',
+                navStaff: '직원·설정관리',
+                subRoot: '근태',
+                subSchedule: '근태계획조회',
+                subLeave: '휴무·출근확인 결재함',
+                subClock: '출퇴근 기록부',
+                lblMonth: '신청년월',
+                lblEmp: '사원/성명',
+                lblType: '근무유형',
+                btnApply: '휴무 신청하기',
+                btnSearch: '조회',
+                matCat: '구분',
+                matHours: '계획 근무시간<br>(12시간 기준)',
+                matDays: '실 출근일수<br>(출퇴근 기준)',
+                matWeekly: '주휴',
+                matAnnual: '연차',
+                matEtc: '기타',
+                matQuota: '한도',
+                matUsed: '반영',
+                matRem: '잔여',
+                unitHour: '시간',
+                unitDay: '일',
+                noticeLeft: '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-info mr-1"></i>사용안내</span><span class="text-slate-400">|</span><span>휴무 신청서 작성 후 <strong>공동대표(태훈 또는 재정) 승인 완료</strong> 시 해당 날짜가 월 스케줄에 <span class="px-1.5 py-0.5 rounded bg-[#fdf6ec] border border-amber-300 text-amber-900 font-bold">자동 반영</span>됩니다.</span>',
+                noticeRight: '* 일자 행을 클릭하면 스케줄을 직접 수정할 수 있습니다 (공동대표 태훈·재정 전용)',
+                thStatus: '상태',
+                thDate: '일자',
+                thDay: '요일',
+                thType: '근태구분',
+                thHours: '근무시간',
+                thStart: '시작시간',
+                thEnd: '종료시간',
+                thActualGrp: '실 출퇴근 기록',
+                thLeaveGrp: '휴무 / 결재 상세',
+                thMemo: '사유 / 메모',
+                thIn: '출근시각',
+                thOut: '퇴근시각',
+                thLtype: '휴무구분',
+                thApprover: '결재승인자',
+                footerNote: '※ 주휴일 및 승인 완료된 휴무일은 베이지색 행으로 강조 표시됩니다.',
+                leaveBoxTitle: '신청 내역 및 결재함',
+                leaveBoxSubAdmin: '공동대표(<strong>태훈 또는 재정</strong>) 중 1명이 <strong>[승인]</strong>을 누르면 월 근무스케줄 및 출퇴근 기록부에 즉시 자동 반영됩니다.',
+                leaveBoxSubStaff: '본인이 신청한 휴무 및 출근 확인 신청 내역만 확인할 수 있습니다.',
+                badgePending: '결재대기',
+                badgeApproved: '승인완료',
+                badgeRejected: '반려됨',
+                btnReject: '반려',
+                btnApproveClock: '승인 및 출근 자동등록',
+                btnApproveLeave: '승인 및 스케줄 반영',
+                btnViewSched: '스케줄 반영확인 →',
+                staffBoxTitle: '직원 명부 및 잠금 해제 · 비밀번호 초기화',
+                staffBoxSub: '공동대표(태훈, 재정) 및 직원 계정을 관리하고, 5회 오류로 잠긴 계정의 잠금을 해제합니다.',
+                addStaffTitle: '신규 직원 등록 (비밀번호 6자리 직접 지정)',
+                addStaffBtn: '+ 직원 추가하기',
+                unlockResetBtn: '잠금해제·초기화',
+                resetPinBtn: '비번초기화',
+                lockedBadge: '잠금됨 (5회오류)',
+                dayNames: ['일', '월', '화', '수', '목', '금', '토'],
+                statusLabel: {
+                    'Kerja Normal': '정상근무',
+                    'Libur Mingguan': '주휴',
+                    'Cuti Tahunan': '연차',
+                    'Lainnya': '기타',
+                    'Konfirmasi Masuk': '출근확인신청'
+                }
+            }
+        };
+
+        function t(key) {
+            return (I18N[currentLang] && I18N[currentLang][key]) || I18N.id[key] || key;
+        }
+
+        function translateWorkStatus(rawStatus) {
+            return (I18N[currentLang]?.statusLabel?.[rawStatus]) || rawStatus;
+        }
+
+        function setAppLanguage(lang) {
+            if (currentUser && attData.users[currentUser]?.role !== 'admin') return;
+            currentLang = lang;
+            localStorage.setItem('ddung_admin_lang', lang);
+
+            const btnKo = document.getElementById('lang-btn-ko');
+            const btnId = document.getElementById('lang-btn-id');
+            if (btnKo && btnId) {
+                if (lang === 'ko') {
+                    btnKo.className = 'px-2 py-1 rounded-md transition bg-emerald-600 text-white';
+                    btnId.className = 'px-2 py-1 rounded-md transition text-zinc-300 hover:text-white';
+                } else {
+                    btnId.className = 'px-2 py-1 rounded-md transition bg-emerald-600 text-white';
+                    btnKo.className = 'px-2 py-1 rounded-md transition text-zinc-300 hover:text-white';
+                }
+            }
+
+            applyStaticTranslations();
+            renderScheduleGrid();
+            renderLeaveRequests();
+            renderClockLogs();
+            renderStaffManagement();
+            showToast(lang === 'ko' ? '관리자 화면이 한국어로 전환되었습니다.' : 'Tampilan dialihkan ke Bahasa Indonesia.', 'info');
+        }
+
+        function applyStaticTranslations() {
+            const navMap = {
+                schedule: `<i class="fa-solid fa-table-list"></i> ${t('navSchedule')}`,
+                clock: `<i class="fa-solid fa-clock"></i> ${t('navClock')}`,
+                staff: `<i class="fa-solid fa-users-gear"></i> ${t('navStaff')}`
+            };
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const tab = btn.dataset.tab;
+                if (tab === 'leave') {
+                    const badge = document.getElementById('nav-pending-badge');
+                    const count = badge ? badge.textContent : '0';
+                    const isHidden = badge ? badge.classList.contains('hidden') : true;
+                    btn.innerHTML = `<i class="fa-solid fa-file-signature"></i> ${t('navLeave')} <span id="nav-pending-badge" class="${isHidden ? 'hidden' : ''} px-1.5 py-0.2 bg-amber-500 text-slate-900 rounded-full text-[10px] font-extrabold">${count}</span>`;
+                } else if (navMap[tab]) {
+                    btn.innerHTML = navMap[tab];
+                }
+            });
+
+            const setHtml = (id, val) => { const el = document.getElementById(id); if (el) el.innerHTML = val; };
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
+            setText('subtab-root-label', t('subRoot'));
+            setText('subtab-schedule', t('subSchedule'));
+            setText('subtab-leave', t('subLeave'));
+            setText('subtab-clock', t('subClock'));
+
+            setHtml('lbl-sched-month', `<span class="text-rose-500 mr-0.5">*</span>${t('lblMonth')}`);
+            setHtml('lbl-sched-emp', `<span class="text-rose-500 mr-0.5">*</span>${t('lblEmp')}`);
+            setText('lbl-sched-type', t('lblType'));
+            setHtml('btn-sched-apply', `<i class="fa-solid fa-calendar-plus"></i> ${t('btnApply')}`);
+            setHtml('btn-sched-search', `<i class="fa-solid fa-magnifying-glass"></i> ${t('btnSearch')}`);
+
+            setText('th-mat-cat', t('matCat'));
+            setHtml('th-mat-hours', t('matHours'));
+            setHtml('th-mat-days', t('matDays'));
+            setText('th-mat-weekly', t('matWeekly'));
+            setText('th-mat-annual', t('matAnnual'));
+            setText('th-mat-etc', t('matEtc'));
+            setText('td-mat-quota', t('matQuota'));
+            setText('td-mat-used', t('matUsed'));
+            setText('td-mat-rem', t('matRem'));
+
+            setHtml('sched-notice-left', t('noticeLeft'));
+            setText('sched-notice-right', t('noticeRight'));
+
+            setText('th-grid-status', t('thStatus'));
+            setText('th-grid-date', t('thDate'));
+            setText('th-grid-day', t('thDay'));
+            setText('th-grid-type', t('thType'));
+            setText('th-grid-hours', t('thHours'));
+            setText('th-grid-start', t('thStart'));
+            setText('th-grid-end', t('thEnd'));
+            setText('th-grid-actual-grp', t('thActualGrp'));
+            setText('th-grid-leave-grp', t('thLeaveGrp'));
+            setText('th-grid-memo', t('thMemo'));
+            setText('th-grid-in', t('thIn'));
+            setText('th-grid-out', t('thOut'));
+            setText('th-grid-ltype', t('thLtype'));
+            setText('th-grid-approver', t('thApprover'));
+            setText('sched-footer-note', t('footerNote'));
+
+            setText('leave-box-title', t('leaveBoxTitle'));
+            setHtml('staff-box-title', `<i class="fa-solid fa-users text-emerald-600 mr-2"></i>${t('staffBoxTitle')}`);
+            setText('staff-box-sub', t('staffBoxSub'));
+            setText('add-staff-title', t('addStaffTitle'));
+            setText('add-staff-btn', t('addStaffBtn'));
+        }
+
+        function loadAttState() {
+            try {
+                const saved = localStorage.getItem(ATT_STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    attData = { ...attData, ...parsed };
+                } else {
+                    seedInitialSampleAttendance();
+                }
+            } catch (e) {
+                console.error('Kesalahan memuat data absensi:', e);
+            }
+        }
+
+        function saveAttState() {
+            try {
+                localStorage.setItem(ATT_STORAGE_KEY, JSON.stringify(attData));
+                updatePendingBadges();
+            } catch (e) {
+                showToast('Penyimpanan penuh.', 'error');
+            }
+        }
+
+        function seedInitialSampleAttendance() {
+            const ym = getCurrentMonthStr();
+            attData.leaveRequests = [
+                {
+                    id: 'LR_101',
+                    requestKind: 'leave',
+                    applicant: 'Siti Rahma',
+                    type: 'Cuti Tahunan',
+                    startDate: `${ym}-10`,
+                    endDate: `${ym}-10`,
+                    reason: 'Mengajukan cuti tahunan untuk acara keluarga.',
+                    status: 'approved',
+                    approver: '태훈',
+                    createdAt: `${ym}-01 09:30`
+                },
+                {
+                    id: 'LR_102',
+                    requestKind: 'leave',
+                    applicant: 'Siti Rahma',
+                    type: 'Lainnya',
+                    startDate: `${ym}-15`,
+                    endDate: `${ym}-15`,
+                    reason: 'Pengajuan libur pengganti lembur akhir pekan.',
+                    status: 'approved',
+                    approver: '재정',
+                    createdAt: `${ym}-02 14:10`
+                },
+                {
+                    id: 'LR_103',
+                    requestKind: 'leave',
+                    applicant: 'Budi Santoso',
+                    type: 'Cuti Tahunan',
+                    startDate: `${ym}-18`,
+                    endDate: `${ym}-18`,
+                    reason: 'Mohon persetujuan cuti untuk pemeriksaan kesehatan di rumah sakit.',
+                    status: 'pending',
+                    approver: '',
+                    createdAt: `${ym}-04 11:20`
+                }
+            ];
+
+            applyLeaveToSchedule(attData.leaveRequests[0]);
+            applyLeaveToSchedule(attData.leaveRequests[1]);
+            saveAttState();
+        }
+
+        function getTodayStr() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function getCurrentMonthStr() {
+            return getTodayStr().slice(0, 7);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadAttState();
+            startLiveClock();
+        });
+
+        // --- 2. TOAST & MODAL ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-800',
+                info: 'bg-amber-600 text-white border-amber-800'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl border-l-4 text-xs font-bold transform transition-all duration-300 translate-x-full ${colors[type] || colors.success}`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-x-full'));
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function showCustomConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('custom-modal');
+            const content = document.getElementById('custom-modal-content');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+
+            const close = () => {
+                content.classList.remove('scale-100', 'opacity-100');
+                content.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }, 150);
+            };
+            document.getElementById('modal-cancel-btn').onclick = close;
+            document.getElementById('modal-confirm-btn').onclick = () => {
+                close();
+                if (onConfirm) onConfirm();
+            };
+        }
+
+        // --- 3. AUTHENTICATION ---
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const pw = document.getElementById('login-password').value.trim();
+
+            if (!username) {
+                showToast('Silakan masukkan ID (Nama Lengkap).', 'error');
+                return;
+            }
+
+            if (!/^\d{6}$/.test(pw)) {
+                showToast('Kata sandi harus terdiri dari 6 digit angka.', 'error');
+                return;
+            }
+
+            const userObj = attData.users[username];
+            if (!userObj) {
+                showToast('ID (Nama) tidak terdaftar. Silakan hubungi Admin.', 'error');
+                return;
+            }
+
+            if (userObj.locked) {
+                showToast('Akun terkunci karena 5 kali salah sandi. Silakan minta reset kata sandi kepada Admin.', 'error');
+                return;
+            }
+
+            if (userObj.password === pw) {
+                userObj.failedAttempts = 0;
+                userObj.locked = false;
+                saveAttState();
+
+                currentUser = username;
+                document.getElementById('login-username').value = '';
+                document.getElementById('login-password').value = '';
+                enterApp();
+                showToast(`Selamat datang, ${currentUser}!`, 'success');
+            } else {
+                userObj.failedAttempts = (userObj.failedAttempts || 0) + 1;
+                if (userObj.failedAttempts >= 5) {
+                    userObj.locked = true;
+                    saveAttState();
+                    showToast('Kata sandi salah 5 kali. Silakan minta reset kata sandi kepada Admin.', 'error');
+                } else {
+                    saveAttState();
+                    showToast(`Kata sandi salah ${userObj.failedAttempts} kali. (Akun terkunci jika 5 kali salah)`, 'error');
+                }
+                document.getElementById('login-password').value = '';
+            }
+        });
+
+        function enterApp() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+            document.getElementById('app-container').classList.add('flex');
+
+            const userObj = attData.users[currentUser];
+            const isAdmin = userObj.role === 'admin';
+            document.getElementById('current-user-name').textContent = currentUser;
+            const roleBadge = document.getElementById('current-user-role');
+            roleBadge.textContent = isAdmin ? (currentLang === 'ko' ? '공동대표' : 'Co-CEO') : userObj.title;
+            roleBadge.className = `text-[10px] px-2 py-0.5 rounded-full font-bold leading-none whitespace-nowrap ${isAdmin ? 'bg-emerald-600 text-white' : 'bg-zinc-600 text-zinc-100'}`;
+
+            // Show Korean/Indonesian Switcher ONLY for Co-CEO Admins (태훈, 재정)
+            const langSwitcher = document.getElementById('admin-lang-switcher');
+            if (isAdmin) {
+                langSwitcher.classList.remove('hidden');
+                langSwitcher.classList.add('flex');
+                const savedLang = localStorage.getItem('ddung_admin_lang') || 'ko';
+                currentLang = savedLang;
+                const btnKo = document.getElementById('lang-btn-ko');
+                const btnId = document.getElementById('lang-btn-id');
+                if (currentLang === 'ko') {
+                    btnKo.className = 'px-2 py-1 rounded-md transition bg-emerald-600 text-white';
+                    btnId.className = 'px-2 py-1 rounded-md transition text-zinc-300 hover:text-white';
+                } else {
+                    btnId.className = 'px-2 py-1 rounded-md transition bg-emerald-600 text-white';
+                    btnKo.className = 'px-2 py-1 rounded-md transition text-zinc-300 hover:text-white';
+                }
+            } else {
+                langSwitcher.classList.add('hidden');
+                langSwitcher.classList.remove('flex');
+                currentLang = 'id';
+            }
+            applyStaticTranslations();
+
+            const ym = getCurrentMonthStr();
+            const today = getTodayStr();
+            document.getElementById('schedule-month').value = ym;
+            document.getElementById('clock-log-month').value = ym;
+            document.getElementById('leave-start-date').value = today;
+            document.getElementById('leave-end-date').value = today;
+            document.getElementById('clockin-req-date').value = today;
+
+            populateEmployeeDropdowns();
+            updatePendingBadges();
+            switchTab('schedule');
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('app-container').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('flex');
+            document.getElementById('login-screen').classList.remove('hidden');
+            showToast('Anda telah keluar dari sistem.', 'info');
+        }
+
+        function populateEmployeeDropdowns() {
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            const names = isAdmin ? Object.keys(attData.users) : [currentUser];
+            const schedSel = document.getElementById('schedule-employee-select');
+            const leaveSel = document.getElementById('leave-applicant');
+            const clockinReqSel = document.getElementById('clockin-req-applicant');
+            const pwSel = document.getElementById('pw-user-select');
+
+            [schedSel, leaveSel, clockinReqSel, pwSel].forEach(sel => {
+                if (!sel) return;
+                const prev = sel.value;
+                sel.innerHTML = '';
+                names.forEach(n => {
+                    const opt = document.createElement('option');
+                    opt.value = n;
+                    opt.textContent = `${n} (${attData.users[n].title})`;
+                    sel.appendChild(opt);
+                });
+                if (prev && names.includes(prev)) sel.value = prev;
+                else sel.value = currentUser;
+            });
+
+            schedSel.disabled = !isAdmin;
+            leaveSel.disabled = !isAdmin;
+            if (clockinReqSel) clockinReqSel.disabled = !isAdmin;
+            pwSel.disabled = !isAdmin;
+        }
+
+        function updatePendingBadges() {
+            const isAdmin = currentUser && attData.users[currentUser]?.role === 'admin';
+            const pendingCount = attData.leaveRequests.filter(r => r.status === 'pending' && (isAdmin || r.applicant === currentUser)).length;
+            const navBadge = document.getElementById('nav-pending-badge');
+            const mobBadge = document.getElementById('mobile-pending-badge');
+            if (pendingCount > 0) {
+                navBadge.textContent = pendingCount;
+                navBadge.classList.remove('hidden');
+                mobBadge.textContent = pendingCount;
+                mobBadge.classList.remove('hidden');
+            } else {
+                navBadge.classList.add('hidden');
+                mobBadge.classList.add('hidden');
+            }
+        }
+
+        // --- 4. NAVIGATION ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('bg-emerald-600', 'text-white');
+                    btn.classList.remove('text-zinc-300', 'hover:bg-zinc-800');
+                } else {
+                    btn.classList.remove('bg-emerald-600', 'text-white');
+                    btn.classList.add('text-zinc-300', 'hover:bg-zinc-800');
+                }
+            });
+
+            document.querySelectorAll('.subtab-btn').forEach(btn => {
+                if (btn.id === `subtab-${tabName}`) {
+                    btn.classList.add('bg-white', 'text-slate-900', 'font-extrabold');
+                    btn.classList.remove('text-zinc-300', 'font-semibold');
+                } else {
+                    btn.classList.remove('bg-white', 'text-slate-900', 'font-extrabold');
+                    btn.classList.add('text-zinc-300', 'font-semibold');
+                }
+            });
+
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('text-emerald-600');
+                    btn.classList.remove('text-slate-500');
+                } else {
+                    btn.classList.remove('text-emerald-600');
+                    btn.classList.add('text-slate-500');
+                }
+            });
+
+            if (tabName === 'schedule') renderScheduleGrid();
+            if (tabName === 'clock') renderClockScreen();
+            if (tabName === 'leave') renderLeaveRequests();
+            if (tabName === 'staff') renderStaffManagement();
+        }
+
+        // --- 5. MONTHLY WORK SCHEDULE GRID ---
+        function renderScheduleGrid() {
+            const ym = document.getElementById('schedule-month').value || getCurrentMonthStr();
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            const empName = isAdmin ? (document.getElementById('schedule-employee-select').value || currentUser) : currentUser;
+            const empInfo = attData.users[empName];
+            if (!empInfo) return;
+
+            document.getElementById('schedule-work-type').textContent = empInfo.workType || empInfo.title;
+            const monthNum = Number(ym.split('-')[1]);
+            document.getElementById('matrix-month-header').textContent = currentLang === 'ko'
+                ? `${monthNum}월 기준 휴무 한도 (일)`
+                : `Kuota Bulan ${MONTH_NAMES_ID[monthNum - 1]} (Hari)`;
+
+            const [year, month] = ym.split('-').map(Number);
+            const daysInMonth = new Date(year, month, 0).getDate();
+
+            const tbody = document.getElementById('schedule-grid-tbody');
+            tbody.innerHTML = '';
+
+            let plannedWorkHours = 0;
+            let actualWorkedDays = 0;
+            let usedCounts = { weekly: 0, annual: 0, etc: 0 };
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
+                const dateObj = new Date(year, month - 1, d);
+                const dayIdx = dateObj.getDay();
+                const dayLabel = I18N[currentLang].dayNames[dayIdx];
+                const key = `${empName}_${dateStr}`;
+
+                let status = (dayIdx === empInfo.weeklyOffDay) ? 'Libur Mingguan' : 'Kerja Normal';
+                let startTime = empInfo.startTime || '00:00';
+                let endTime = empInfo.endTime || '00:00';
+                let workHours = (status === 'Kerja Normal') ? 12.0 : 0.0;
+                let approvalBadge = '';
+                let leaveTypeDetail = '';
+                let approverName = '';
+                let memo = '';
+
+                const ov = attData.scheduleOverrides[key];
+                if (ov) {
+                    status = ov.status;
+                    startTime = ov.startTime || '00:00';
+                    endTime = ov.endTime || '00:00';
+                    workHours = ov.workHours !== undefined ? ov.workHours : 0;
+                    approvalBadge = ov.approvalStatus || '';
+                    leaveTypeDetail = ov.leaveType || status;
+                    approverName = ov.approver || '';
+                    memo = ov.memo || '';
+                }
+
+                if (status === 'Kerja Normal') {
+                    plannedWorkHours += workHours;
+                } else {
+                    startTime = '';
+                    endTime = '';
+                    if (status === 'Libur Mingguan') {
+                        usedCounts.weekly += 1;
+                    } else if (status === 'Cuti Tahunan') {
+                        usedCounts.annual += 1;
+                    } else {
+                        usedCounts.etc += 1;
+                    }
+                }
+
+                const clockLog = attData.clockLogs.find(c => c.employee === empName && c.date === dateStr);
+                if (clockLog && clockLog.clockIn) {
+                    actualWorkedDays += 1;
+                }
+
+                const isLeaveRow = status !== 'Kerja Normal';
+                const dayColorClass = dayIdx === 0 ? 'text-rose-600 font-bold' : (dayIdx === 6 ? 'text-blue-600 font-bold' : 'text-slate-600');
+                const badgeText = approvalBadge === 'Disetujui' ? t('badgeApproved') : (approvalBadge === 'Edit Manual' ? (currentLang === 'ko' ? '직권수정' : 'Diedit') : '');
+
+                const tr = document.createElement('tr');
+                tr.className = `cursor-pointer transition ${isLeaveRow ? 'row-leave-highlight' : 'bg-white hover:bg-slate-50'}`;
+                tr.onclick = () => openDayEditModal(empName, dateStr, { status, startTime, endTime, memo });
+
+                tr.innerHTML = `
+                    <td class="py-2 px-2 text-slate-400 font-mono">${d}</td>
+                    <td class="py-2 px-2">
+                        ${approvalBadge === 'Disetujui' ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">${badgeText}</span>` : (approvalBadge === 'Edit Manual' ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">${badgeText}</span>` : '')}
+                    </td>
+                    <td class="py-2 px-3 font-mono text-slate-700">${dateStr.replace(/-/g, '/')}</td>
+                    <td class="py-2 px-2 ${dayColorClass}">${dayLabel}</td>
+                    <td class="py-2 px-3 font-bold ${isLeaveRow ? 'text-amber-800' : 'text-slate-800'}">${translateWorkStatus(status)}</td>
+                    <td class="py-2 px-2.5 font-mono font-semibold text-slate-700">${Number(workHours).toFixed(1)}</td>
+                    <td class="py-2 px-2.5 font-mono text-slate-600">${startTime}</td>
+                    <td class="py-2 px-2.5 font-mono text-slate-600">${endTime}</td>
+                    <td class="py-2 px-2 font-mono text-blue-600 font-bold">${clockLog?.clockIn || '-'}</td>
+                    <td class="py-2 px-2 font-mono text-rose-600 font-bold">${clockLog?.clockOut || '-'}</td>
+                    <td class="py-2 px-2 text-amber-800 font-semibold">${isLeaveRow ? translateWorkStatus(leaveTypeDetail) : ''}</td>
+                    <td class="py-2 px-2 font-bold text-slate-700">${approverName}</td>
+                    <td class="py-2 px-3 text-left text-slate-500 truncate max-w-[180px]">${memo}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+
+            const q = empInfo.quotas || { weekly: 4, annual: 2, etc: 2 };
+            document.getElementById('quota-weekly').textContent = q.weekly;
+            document.getElementById('quota-annual').textContent = q.annual;
+            document.getElementById('quota-etc').textContent = q.etc;
+
+            document.getElementById('used-weekly').textContent = usedCounts.weekly;
+            document.getElementById('used-annual').textContent = usedCounts.annual;
+            document.getElementById('used-etc').textContent = usedCounts.etc;
+
+            document.getElementById('rem-weekly').textContent = Math.max(0, q.weekly - usedCounts.weekly);
+            document.getElementById('rem-annual').textContent = Math.max(0, q.annual - usedCounts.annual);
+            document.getElementById('rem-etc').textContent = Math.max(0, q.etc - usedCounts.etc);
+
+            document.getElementById('stat-planned-hours').textContent = `${plannedWorkHours} ${t('unitHour')}`;
+            document.getElementById('stat-work-days').textContent = `${actualWorkedDays} ${t('unitDay')}`;
+            document.getElementById('schedule-row-count').textContent = `[${daysInMonth} / ${daysInMonth}]`;
+        }
+
+        function openDayEditModal(empName, dateStr, current) {
+            const isAdmin = attData.users[currentUser].role === 'admin' && (currentUser === '태훈' || currentUser === '재정');
+            if (!isAdmin) {
+                showToast('Perubahan jadwal manual hanya dapat dilakukan oleh Co-CEO (태훈, 재정). Karyawan hanya dapat melihat.', 'info');
+                return;
+            }
+            document.getElementById('edit-day-emp').value = empName;
+            document.getElementById('edit-day-date').value = dateStr;
+            document.getElementById('edit-day-title').textContent = `${empName} · ${dateStr}`;
+            document.getElementById('edit-day-status').value = current.status || 'Kerja Normal';
+            document.getElementById('edit-day-start').value = current.startTime || '00:00';
+            document.getElementById('edit-day-end').value = current.endTime || '00:00';
+            document.getElementById('edit-day-memo').value = current.memo || '';
+
+            const modal = document.getElementById('day-edit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDayEditModal() {
+            const modal = document.getElementById('day-edit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('day-edit-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const isAdmin = attData.users[currentUser].role === 'admin' && (currentUser === '태훈' || currentUser === '재정');
+            if (!isAdmin) return;
+
+            const empName = document.getElementById('edit-day-emp').value;
+            const dateStr = document.getElementById('edit-day-date').value;
+            const status = document.getElementById('edit-day-status').value;
+            const startTime = document.getElementById('edit-day-start').value;
+            const endTime = document.getElementById('edit-day-end').value;
+            const memo = document.getElementById('edit-day-memo').value.trim();
+
+            const key = `${empName}_${dateStr}`;
+            attData.scheduleOverrides[key] = {
+                status,
+                startTime: status === 'Kerja Normal' ? (startTime || '00:00') : '',
+                endTime: status === 'Kerja Normal' ? (endTime || '00:00') : '',
+                workHours: status === 'Kerja Normal' ? 12.0 : 0.0,
+                approvalStatus: 'Edit Manual',
+                leaveType: status === 'Kerja Normal' ? '' : status,
+                approver: currentUser,
+                memo
+            };
+
+            saveAttState();
+            closeDayEditModal();
+            renderScheduleGrid();
+            showToast(`Jadwal ${empName} pada tanggal ${dateStr} berhasil diperbarui.`, 'success');
+        });
+
+        function applyLeaveToSchedule(req) {
+            const start = new Date(req.startDate + 'T00:00:00');
+            const end = new Date(req.endDate + 'T00:00:00');
+            for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+                const offset = d.getTimezoneOffset() * 60000;
+                const dateStr = new Date(d.getTime() - offset).toISOString().split('T')[0];
+                const key = `${req.applicant}_${dateStr}`;
+                attData.scheduleOverrides[key] = {
+                    status: req.type,
+                    startTime: '',
+                    endTime: '',
+                    workHours: 0.0,
+                    approvalStatus: 'Disetujui',
+                    leaveType: req.type,
+                    approver: req.approver || 'Admin',
+                    memo: req.reason || ''
+                };
+            }
+        }
+
+        // --- 6. LEAVE & CLOCK-IN REQUEST & APPROVAL FLOW ---
+        function switchRequestFormMode(mode) {
+            const leaveWrap = document.getElementById('leave-form-wrapper');
+            const clockinWrap = document.getElementById('clockin-form-wrapper');
+            const leaveBtn = document.getElementById('req-mode-leave-btn');
+            const clockinBtn = document.getElementById('req-mode-clockin-btn');
+
+            if (mode === 'clockin') {
+                leaveWrap.classList.add('hidden');
+                clockinWrap.classList.remove('hidden');
+                clockinBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-extrabold');
+                clockinBtn.classList.remove('text-slate-600', 'font-bold');
+                leaveBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-extrabold');
+                leaveBtn.classList.add('text-slate-600', 'font-bold');
+            } else {
+                clockinWrap.classList.add('hidden');
+                leaveWrap.classList.remove('hidden');
+                leaveBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-extrabold');
+                leaveBtn.classList.remove('text-slate-600', 'font-bold');
+                clockinBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-extrabold');
+                clockinBtn.classList.add('text-slate-600', 'font-bold');
+            }
+        }
+
+        function openClockInRequestForm(targetDate) {
+            switchTab('leave');
+            switchRequestFormMode('clockin');
+            document.getElementById('clockin-req-date').value = targetDate || getTodayStr();
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            const sel = document.getElementById('clockin-req-applicant');
+            if (sel) sel.value = currentUser;
+            if (!isAdmin && sel) sel.disabled = true;
+        }
+
+        document.getElementById('leave-request-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            const applicant = isAdmin ? document.getElementById('leave-applicant').value : currentUser;
+            const type = document.getElementById('leave-type').value;
+            const startDate = document.getElementById('leave-start-date').value;
+            const endDate = document.getElementById('leave-end-date').value;
+            const reason = document.getElementById('leave-reason').value.trim();
+
+            if (endDate < startDate) {
+                showToast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.', 'error');
+                return;
+            }
+
+            const newReq = {
+                id: 'LR_' + Date.now(),
+                requestKind: 'leave',
+                applicant,
+                type,
+                startDate,
+                endDate,
+                reason,
+                status: 'pending',
+                approver: '',
+                createdAt: new Date().toLocaleString('id-ID', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+            };
+
+            attData.leaveRequests.unshift(newReq);
+            saveAttState();
+            document.getElementById('leave-reason').value = '';
+            renderLeaveRequests();
+            showToast('Pengajuan cuti/libur berhasil dikirim. Akan masuk ke jadwal setelah disetujui Co-CEO (태훈 atau 재정).', 'success');
+        });
+
+        document.getElementById('clockin-request-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            const applicant = isAdmin ? document.getElementById('clockin-req-applicant').value : currentUser;
+            const workDate = document.getElementById('clockin-req-date').value;
+            const clockInTime = document.getElementById('clockin-req-time').value;
+            const clockOutTime = document.getElementById('clockin-req-out-time').value;
+            const reason = document.getElementById('clockin-req-reason').value.trim();
+
+            if (!workDate || !clockInTime) {
+                showToast('Harap isi tanggal kerja dan jam masuk aktual.', 'error');
+                return;
+            }
+
+            const newReq = {
+                id: 'CR_' + Date.now(),
+                requestKind: 'clockin',
+                applicant,
+                type: 'Konfirmasi Masuk',
+                startDate: workDate,
+                endDate: workDate,
+                clockInTime,
+                clockOutTime: clockOutTime || '',
+                reason,
+                status: 'pending',
+                approver: '',
+                createdAt: new Date().toLocaleString('id-ID', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+            };
+
+            attData.leaveRequests.unshift(newReq);
+            saveAttState();
+            document.getElementById('clockin-req-reason').value = '';
+            document.getElementById('clockin-req-out-time').value = '';
+            renderLeaveRequests();
+            showToast('Formulir konfirmasi jam masuk berhasil dikirim. Akan otomatis tercatat setelah disetujui Admin.', 'success');
+        });
+
+        function renderLeaveRequests() {
+            const filter = document.getElementById('leave-status-filter').value;
+            const list = document.getElementById('leave-requests-list');
+            list.innerHTML = '';
+
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            const subEl = document.getElementById('leave-box-subtitle');
+            if (subEl) {
+                subEl.innerHTML = isAdmin ? t('leaveBoxSubAdmin') : t('leaveBoxSubStaff');
+            }
+
+            const filtered = attData.leaveRequests.filter(r => {
+                const ownerMatch = isAdmin || r.applicant === currentUser;
+                const statusMatch = filter === 'all' || r.status === filter;
+                return ownerMatch && statusMatch;
+            });
+
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">${currentLang === 'ko' ? '해당 조건의 신청 내역이 없습니다.' : 'Tidak ada riwayat pengajuan untuk filter ini.'}</div>`;
+                return;
+            }
+
+            filtered.forEach(req => {
+                const isClockInReq = req.requestKind === 'clockin' || req.type === 'Konfirmasi Masuk';
+                const statusBadge = {
+                    pending: `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">${t('badgePending')}</span>`,
+                    approved: `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">${t('badgeApproved')} (${req.approver})</span>`,
+                    rejected: `<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">${t('badgeRejected')} (${req.approver})</span>`
+                }[req.status];
+
+                const dateRange = req.startDate === req.endDate ? req.startDate : `${req.startDate} ~ ${req.endDate}`;
+                const timeInfo = isClockInReq
+                    ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-[11px] font-bold">${currentLang === 'ko' ? '출근' : 'Masuk'} ${req.clockInTime}${req.clockOutTime ? (currentLang === 'ko' ? ' ~ 퇴근 ' : ' ~ Pulang ') + req.clockOutTime : ''}</span>`
+                    : '';
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-xl border transition ${req.status === 'pending' ? 'bg-amber-50/30 border-amber-200' : 'bg-white border-slate-200'}`;
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-extrabold text-slate-900 text-sm">${req.applicant}</span>
+                            <span class="px-2 py-0.5 rounded ${isClockInReq ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-700'} text-xs font-bold">${translateWorkStatus(req.type)}</span>
+                            <span class="text-xs font-mono font-bold text-emerald-700">${dateRange}</span>
+                            ${timeInfo}
+                        </div>
+                        <div>${statusBadge}</div>
+                    </div>
+                    <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100 mb-3">${req.reason}</p>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400">
+                        <span>${currentLang === 'ko' ? '신청일시' : 'Diajukan'}: ${req.createdAt}</span>
+                        <div class="flex items-center gap-2">
+                            ${(isAdmin && req.status === 'pending') ? `
+                                <button onclick="processLeaveApproval('${req.id}', 'rejected')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold transition">${t('btnReject')}</button>
+                                <button onclick="processLeaveApproval('${req.id}', 'approved')" class="px-3.5 py-1.5 rounded-lg ${isClockInReq ? 'bg-blue-600 hover:bg-blue-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-bold shadow-sm transition">
+                                    <i class="fa-solid fa-check mr-1"></i>${isClockInReq ? t('btnApproveClock') : t('btnApproveLeave')}
+                                </button>
+                            ` : ''}
+                            ${(req.status === 'approved') ? `
+                                <button onclick="jumpToSchedule('${req.applicant}', '${req.startDate.slice(0, 7)}')" class="text-emerald-700 hover:underline font-bold">
+                                    ${t('btnViewSched')}
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function processLeaveApproval(reqId, decision) {
+            if (attData.users[currentUser].role !== 'admin') return;
+            const req = attData.leaveRequests.find(r => r.id === reqId);
+            if (!req) return;
+
+            req.status = decision;
+            req.approver = currentUser;
+
+            const isClockInReq = req.requestKind === 'clockin' || req.type === 'Konfirmasi Masuk';
+
+            if (decision === 'approved') {
+                if (isClockInReq) {
+                    applyClockInRequestToLogs(req);
+                    showToast(`Konfirmasi jam masuk ${req.applicant} (${req.startDate} ${req.clockInTime}) disetujui dan tercatat otomatis!`, 'success');
+                } else {
+                    applyLeaveToSchedule(req);
+                    showToast(`Pengajuan [${req.type}] milik ${req.applicant} disetujui oleh ${currentUser} dan diperbarui ke Jadwal Kerja!`, 'success');
+                }
+            } else {
+                showToast(`Pengajuan milik ${req.applicant} telah ditolak.`, 'info');
+            }
+
+            saveAttState();
+            renderLeaveRequests();
+        }
+
+        function calculateWorkedHours(inTime, outTime) {
+            if (!inTime || !outTime) return 0;
+            const [inH, inM] = inTime.split(':').map(Number);
+            const [outH, outM] = outTime.split(':').map(Number);
+            let diffHrs = (outH + outM / 60) - (inH + inM / 60);
+            if (diffHrs > 4) diffHrs -= 1;
+            return Math.max(0, Number(diffHrs.toFixed(1)));
+        }
+
+        function applyClockInRequestToLogs(req) {
+            let log = attData.clockLogs.find(c => c.employee === req.applicant && c.date === req.startDate);
+            const finalOut = req.clockOutTime || (log ? log.clockOut : '');
+            const worked = calculateWorkedHours(req.clockInTime, finalOut);
+
+            if (!log) {
+                log = {
+                    id: 'CLK_' + Date.now(),
+                    employee: req.applicant,
+                    date: req.startDate,
+                    clockIn: req.clockInTime,
+                    clockOut: finalOut,
+                    workedHours: worked
+                };
+                attData.clockLogs.unshift(log);
+            } else {
+                log.clockIn = req.clockInTime;
+                if (finalOut) {
+                    log.clockOut = finalOut;
+                    log.workedHours = worked;
+                }
+            }
+        }
+
+        function jumpToSchedule(empName, ym) {
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            document.getElementById('schedule-employee-select').value = isAdmin ? empName : currentUser;
+            document.getElementById('schedule-month').value = ym;
+            switchTab('schedule');
+        }
+
+        // --- 7. REAL-TIME CLOCK IN / OUT ---
+        function startLiveClock() {
+            const update = () => {
+                const now = new Date();
+                const dateStr = `${FULL_DAY_NAMES[now.getDay()]}, ${now.getDate()} ${MONTH_NAMES_ID[now.getMonth()]} ${now.getFullYear()}`;
+                const timeStr = now.toTimeString().split(' ')[0];
+                const dateEl = document.getElementById('live-date-display');
+                const clockEl = document.getElementById('live-clock-display');
+                if (dateEl) dateEl.textContent = dateStr;
+                if (clockEl) clockEl.textContent = timeStr;
+            };
+            update();
+            setInterval(update, 1000);
+        }
+
+        function renderClockScreen() {
+            document.getElementById('clock-user-label').textContent = `${currentUser} (${attData.users[currentUser].title})`;
+            const today = getTodayStr();
+            const todayLog = attData.clockLogs.find(c => c.employee === currentUser && c.date === today);
+
+            document.getElementById('today-clock-in').textContent = todayLog?.clockIn || 'Belum Tercatat';
+            document.getElementById('today-clock-out').textContent = todayLog?.clockOut || 'Belum Tercatat';
+            renderClockLogs();
+        }
+
+        function recordClockIn() {
+            const today = getTodayStr();
+            const nowTime = new Date().toTimeString().slice(0, 5);
+            let log = attData.clockLogs.find(c => c.employee === currentUser && c.date === today);
+
+            if (log && log.clockIn) {
+                showToast(`Anda sudah melakukan Absen Masuk hari ini pada pukul ${log.clockIn}.`, 'info');
+                return;
+            }
+
+            if (!log) {
+                log = { id: 'CLK_' + Date.now(), employee: currentUser, date: today, clockIn: nowTime, clockOut: '', workedHours: 0 };
+                attData.clockLogs.unshift(log);
+            } else {
+                log.clockIn = nowTime;
+            }
+
+            saveAttState();
+            renderClockScreen();
+            showToast(`${currentUser}, Absen Masuk berhasil dicatat pada pukul ${nowTime}.`, 'success');
+        }
+
+        function recordClockOut() {
+            const today = getTodayStr();
+            const nowTime = new Date().toTimeString().slice(0, 5);
+            let log = attData.clockLogs.find(c => c.employee === currentUser && c.date === today);
+
+            if (!log || !log.clockIn) {
+                showCustomConfirm(
+                    'Absen Masuk Belum Terdaftar',
+                    'Absen masuk belum terdaftar. Silakan ajukan Formulir Konfirmasi Jam Masuk kepada Admin. Apakah Anda ingin mengisi formulir sekarang?',
+                    () => {
+                        openClockInRequestForm(today);
+                    }
+                );
+                return;
+            }
+
+            log.clockOut = nowTime;
+            log.workedHours = calculateWorkedHours(log.clockIn, nowTime);
+
+            saveAttState();
+            renderClockScreen();
+            showToast(`${currentUser}, Absen Pulang berhasil pada pukul ${nowTime}. (Durasi kerja ${log.workedHours} Jam)`, 'success');
+        }
+
+        function renderClockLogs() {
+            const ym = document.getElementById('clock-log-month').value || getCurrentMonthStr();
+            const tbody = document.getElementById('clock-logs-tbody');
+            tbody.innerHTML = '';
+
+            const isAdmin = attData.users[currentUser].role === 'admin' && (currentUser === '태훈' || currentUser === '재정');
+            const subEl = document.getElementById('clock-logs-subtitle');
+            if (subEl) {
+                subEl.textContent = isAdmin
+                    ? 'Co-CEO (태훈, 재정) dapat mengedit jam masuk dan jam pulang secara manual.'
+                    : 'Anda hanya dapat melihat catatan kehadiran sendiri. Pengeditan manual hanya dapat dilakukan oleh Admin.';
+            }
+
+            const logs = attData.clockLogs.filter(c => c.date.startsWith(ym) && (isAdmin || c.employee === currentUser));
+
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Tidak ada catatan absensi pada bulan ini.</td></tr>`;
+                return;
+            }
+
+            logs.forEach(c => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-mono font-bold text-slate-700">${c.date}</td>
+                    <td class="py-2.5 px-3 font-bold text-slate-800">${c.employee}</td>
+                    <td class="py-2.5 px-3 font-mono text-blue-600 font-bold">${c.clockIn || '-'}</td>
+                    <td class="py-2.5 px-3 font-mono text-rose-600 font-bold">${c.clockOut || '-'}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold text-slate-800">${c.workedHours ? c.workedHours + ' Jam' : '-'}</td>
+                    <td class="py-2.5 px-3 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.clockOut ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}">
+                            ${c.clockOut ? 'Selesai' : 'Sedang Bekerja'}
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-center">
+                        ${isAdmin ? `
+                            <button onclick="openClockEditModal('${c.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">
+                                <i class="fa-solid fa-pen mr-0.5"></i>Edit
+                            </button>
+                        ` : '<span class="text-[11px] text-slate-400">Lihat Saja</span>'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openClockEditModal(logId) {
+            const isAdmin = attData.users[currentUser].role === 'admin' && (currentUser === '태훈' || currentUser === '재정');
+            if (!isAdmin) {
+                showToast('Pengeditan jam absensi hanya dapat dilakukan oleh Co-CEO (태훈, 재정).', 'error');
+                return;
+            }
+            const log = attData.clockLogs.find(c => c.id === logId);
+            if (!log) return;
+
+            document.getElementById('edit-clock-id').value = log.id;
+            document.getElementById('edit-clock-title').textContent = `${log.employee} · ${log.date}`;
+            document.getElementById('edit-clock-in').value = log.clockIn || '09:00';
+            document.getElementById('edit-clock-out').value = log.clockOut || '';
+
+            const modal = document.getElementById('clock-edit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeClockEditModal() {
+            const modal = document.getElementById('clock-edit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('clock-edit-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const isAdmin = attData.users[currentUser].role === 'admin' && (currentUser === '태훈' || currentUser === '재정');
+            if (!isAdmin) return;
+
+            const logId = document.getElementById('edit-clock-id').value;
+            const log = attData.clockLogs.find(c => c.id === logId);
+            if (!log) return;
+
+            const newIn = document.getElementById('edit-clock-in').value;
+            const newOut = document.getElementById('edit-clock-out').value;
+
+            log.clockIn = newIn;
+            log.clockOut = newOut;
+            log.workedHours = calculateWorkedHours(newIn, newOut);
+
+            saveAttState();
+            closeClockEditModal();
+            renderClockLogs();
+            showToast(`Catatan absensi ${log.employee} pada ${log.date} berhasil diperbarui.`, 'success');
+        });
+
+        // --- 8. STAFF & SETTINGS MANAGEMENT ---
+        function renderStaffManagement() {
+            const container = document.getElementById('staff-list-container');
+            container.innerHTML = '';
+            const isAdmin = attData.users[currentUser].role === 'admin';
+            const keyword = (document.getElementById('staff-search-input')?.value || '').trim().toLowerCase();
+
+            const allEntries = Object.entries(attData.users);
+            const countEl = document.getElementById('staff-total-count');
+            if (countEl) countEl.textContent = currentLang === 'ko' ? `총 ${allEntries.length}명` : `Total ${allEntries.length} Orang`;
+
+            const filteredEntries = allEntries.filter(([name, info]) => {
+                if (!keyword) return true;
+                return name.toLowerCase().includes(keyword) || (info.title || '').toLowerCase().includes(keyword);
+            });
+
+            if (filteredEntries.length === 0) {
+                container.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">${currentLang === 'ko' ? '검색된 직원이 없습니다.' : 'Karyawan tidak ditemukan.'}</div>`;
+                return;
+            }
+
+            filteredEntries.forEach(([name, info]) => {
+                const isLocked = Boolean(info.locked);
+                const failCount = info.failedAttempts || 0;
+                const div = document.createElement('div');
+                div.className = `flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border text-xs ${isLocked ? 'bg-rose-50/70 border-rose-300' : 'bg-slate-50 border-slate-200'}`;
+                div.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-extrabold text-slate-800">${name}</span>
+                            <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-600">${info.title}</span>
+                            ${isAdmin ? `<span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[11px] font-mono font-bold text-amber-800">PIN: ${info.password}</span>` : ''}
+                            ${isLocked ? `<span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold"><i class="fa-solid fa-lock mr-1"></i>${t('lockedBadge')}</span>` : (failCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">${currentLang === 'ko' ? '오류' : 'Salah'} ${failCount}x</span>` : '')}
+                        </div>
+                        <div class="text-[11px] text-slate-500 font-mono">${currentLang === 'ko' ? '기본근무' : 'Shift Default'}: ${info.startTime} ~ ${info.endTime} · ${currentLang === 'ko' ? '고정주휴' : 'Libur Mingguan'} (${I18N[currentLang].dayNames[info.weeklyOffDay]})</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 ml-auto">
+                        ${isAdmin ? `
+                            <button onclick="adminUnlockAndResetStaff('${name}')" class="px-2.5 py-1.5 rounded-lg ${isLocked ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'} text-[11px] font-bold transition" title="Buka Kunci & Reset Kata Sandi">
+                                <i class="fa-solid fa-unlock-keyhole mr-1"></i>${isLocked ? t('unlockResetBtn') : t('resetPinBtn')}
+                            </button>
+                        ` : ''}
+                        ${(isAdmin && info.role !== 'admin') ? `
+                            <button onclick="removeStaff('${name}')" class="text-slate-400 hover:text-rose-600 p-1.5" title="Hapus Karyawan">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        ` : `<span class="text-[11px] font-bold text-emerald-700 px-1">${currentLang === 'ko' ? '공동대표' : 'Co-CEO'}</span>`}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function adminUnlockAndResetStaff(name) {
+            if (attData.users[currentUser].role !== 'admin') return;
+            const defaultPw = name === '태훈' ? '111111' : (name === '재정' ? '222222' : '000000');
+            showCustomConfirm(
+                'Buka Kunci & Reset Kata Sandi',
+                `Buka kunci login untuk akun [${name}] dan atur ulang kata sandi menjadi [${defaultPw}]?`,
+                () => {
+                    attData.users[name].locked = false;
+                    attData.users[name].failedAttempts = 0;
+                    attData.users[name].password = defaultPw;
+                    saveAttState();
+                    renderStaffManagement();
+                    showToast(`Kunci akun [${name}] telah dibuka dan kata sandi direset ke [${defaultPw}].`, 'success');
+                }
+            );
+        }
+
+        document.getElementById('add-staff-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (attData.users[currentUser].role !== 'admin') {
+                showToast('Penambahan karyawan hanya dapat dilakukan oleh Co-CEO.', 'error');
+                return;
+            }
+            const name = document.getElementById('new-staff-name').value.trim();
+            const type = document.getElementById('new-staff-type').value;
+            const pw = document.getElementById('new-staff-pw').value.trim();
+            const start = document.getElementById('new-staff-start').value;
+            const end = document.getElementById('new-staff-end').value;
+
+            if (!name || attData.users[name]) {
+                showToast('Nama sudah terdaftar atau tidak valid.', 'error');
+                return;
+            }
+            if (!/^\d{6}$/.test(pw)) {
+                showToast('Kata sandi karyawan harus terdiri dari 6 digit angka.', 'error');
+                return;
+            }
+
+            attData.users[name] = {
+                password: pw,
+                role: 'staff',
+                title: type,
+                workType: type,
+                startTime: start || '00:00',
+                endTime: end || '00:00',
+                weeklyOffDay: 3, // Rabu default libur mingguan
+                quotas: { weekly: 4, annual: 2, etc: 2 },
+                failedAttempts: 0,
+                locked: false
+            };
+
+            saveAttState();
+            document.getElementById('new-staff-name').value = '';
+            document.getElementById('new-staff-pw').value = '';
+            populateEmployeeDropdowns();
+            renderStaffManagement();
+            showToast(`Karyawan ${name} berhasil ditambahkan. (PIN: ${pw})`, 'success');
+        });
+
+        function removeStaff(name) {
+            showCustomConfirm('Hapus Karyawan', `Apakah Anda yakin ingin menghapus ${name} dari daftar karyawan?`, () => {
+                delete attData.users[name];
+                saveAttState();
+                populateEmployeeDropdowns();
+                renderStaffManagement();
+                showToast(`Karyawan ${name} telah dihapus.`, 'info');
+            });
+        }
+
+        document.getElementById('pw-change-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const target = document.getElementById('pw-user-select').value;
+            const oldPw = document.getElementById('pw-old').value.trim();
+            const newPw = document.getElementById('pw-new').value.trim();
+            const confirmPw = document.getElementById('pw-confirm').value.trim();
+
+            if (attData.users[target].password !== oldPw) {
+                showToast('Kata sandi 6 digit saat ini tidak sesuai.', 'error');
+                return;
+            }
+            if (!/^\d{6}$/.test(newPw) || newPw !== confirmPw) {
+                showToast('Pastikan kata sandi baru 6 digit angka sama dan sesuai.', 'error');
+                return;
+            }
+
+            attData.users[target].password = newPw;
+            saveAttState();
+            document.getElementById('pw-old').value = '';
+            document.getElementById('pw-new').value = '';
+            document.getElementById('pw-confirm').value = '';
+            showToast(`Kata sandi 6 digit untuk akun ${target} berhasil diubah.`, 'success');
+        });
+
+        function exportAttendanceJSON() {
+            const blob = new Blob([JSON.stringify(attData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `RestoranDdungi_CadanganAbsensi_${getTodayStr()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('File cadangan absensi berhasil diunduh.', 'success');
+        }
+
+        function importAttendanceJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && parsed.users) {
+                        attData = { ...attData, ...parsed };
+                        saveAttState();
+                        populateEmployeeDropdowns();
+                        renderScheduleGrid();
+                        showToast('Data absensi berhasil dipulihkan!', 'success');
+                    }
+                } catch (err) {
+                    showToast('Format file cadangan tidak valid.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetAttendancePrompt() {
+            showCustomConfirm('Reset Data Absensi', 'Apakah Anda yakin ingin mereset seluruh data absensi dan riwayat cuti?', () => {
+                localStorage.removeItem(ATT_STORAGE_KEY);
+                location.reload();
+            });
+        }
+    </script>
+</body>
+</html>
